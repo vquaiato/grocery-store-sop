@@ -64,7 +64,7 @@ builder.Services.AddSingleton(sp =>
 builder.Services.AddSingleton<ISopDocumentReader, FileSopDocumentReader>();
 
 builder.Services.AddSingleton<IChunkingService, MarkdownChunkingService>();
-builder.Services.AddSingleton<IEmbeddingService, PlaceholderEmbeddingService>();
+builder.Services.AddSingleton<IEmbeddingService, OpenAIEmbeddingService>();
 builder.Services.AddSingleton<IVectorStoreService, FileVectorStoreService>();
 builder.Services.AddSingleton<IToolRegistryService, PlaceholderToolRegistryService>();
 builder.Services.AddSingleton<IRetrievalChatService, PlaceholderRetrievalChatService>();
