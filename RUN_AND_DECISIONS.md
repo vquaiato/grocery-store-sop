@@ -1,0 +1,94 @@
+# Run instructions and decisions
+
+This file holds **how to run the app locally** and **engineering decisions** for this submission. The repository `README.md` files are left as the original challenge or scaffold text.
+
+## Prerequisites
+
+- [.NET 10 SDK](https://dotnet.microsoft.com/download)
+- Node.js and npm (for the frontend)
+
+## OpenAI API key (required for the API)
+
+The Web API validates `OpenAI` options at startup (`ValidateOnStart`). The process **exits immediately** if:
+
+- `OpenAI:ApiKey` is missing or still the placeholder value `YOUR_OPENAI_API_KEY`, or
+- `OpenAI:ChatModel` or `OpenAI:EmbeddingModel` is empty.
+
+Defaults for the model names live in [`backend/src/Api/appsettings.json`](backend/src/Api/appsettings.json). Override the key using either approach below (do not commit real keys).
+
+### User secrets (recommended for local dev)
+
+From the API project directory:
+
+```bash
+cd backend/src/Api
+dotnet user-secrets init
+dotnet user-secrets set "OpenAI:ApiKey" "YOUR_KEY_HERE"
+```
+
+See [Safe storage of app secrets in development in ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/security/app-secrets) for details.
+
+### Environment variables
+
+Nested configuration uses double underscores. Example (Unix-style shell):
+
+```bash
+export OpenAI__ApiKey="YOUR_KEY_HERE"
+```
+
+Then start the API from the same shell.
+
+## Run the backend
+
+```bash
+cd backend/src/Api
+dotnet run
+```
+
+By default the HTTP profile listens on **http://localhost:5181** (see [`backend/src/Api/Properties/launchSettings.json`](backend/src/Api/Properties/launchSettings.json)).
+
+Smoke-test:
+
+```bash
+curl -s http://localhost:5181/api/health
+```
+
+Optional: use the HTTP request samples in [`backend/src/Api/Api.http`](backend/src/Api/Api.http) if your editor supports them.
+
+## Run the frontend
+
+In a second terminal:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+The Vite dev server typically runs on **http://localhost:5173**. The UI calls the API at **http://localhost:5181** unless you set `VITE_API_BASE_URL` (see [`frontend/.env.example`](frontend/.env.example)).
+
+## Decisions
+
+### Where documentation lives
+
+Run steps and design notes are maintained **here** so existing `README.md` files in the repo stay unchanged as challenge or scaffold copy.
+
+### OpenAI configuration and startup behavior
+
+- Use the official **OpenAI .NET SDK** (`OpenAI` NuGet package) with strongly typed options in [`backend/src/Api/Configuration/OpenAIOptions.cs`](backend/src/Api/Configuration/OpenAIOptions.cs).
+- **Fail fast** on bad configuration instead of registering a fake API key or limping until the first API call fails.
+
+### Embeddings versus chat models
+
+- **Embeddings** turn text into vectors for similarity search (retrieval over SOP chunks).
+- **Chat** generates the natural-language answer given conversation and retrieved context.
+
+Both are configured under `OpenAI` because the challenge uses two different model roles even though only one vendor is involved.
+
+### Dependency injection: `OpenAIClient`, `ChatClient`, and `EmbeddingClient`
+
+[`backend/src/Api/Program.cs`](backend/src/Api/Program.cs) registers one `OpenAIClient` plus pre-built `ChatClient` and `EmbeddingClient` singletons bound to the configured model names. That keeps call sites simple (inject `ChatClient` or `EmbeddingClient` directly). An alternative is a single `OpenAIClient` registration and `GetChatClient` / `GetEmbeddingClient` at each use site; functionally equivalent.
+
+### Tool-calling scope (planned)
+
+Tool definitions and function-calling are required by the challenge rubric, but the **concrete tool** is intentionally **deferred** until after ingest and RAG chat work, so we do not implement an example tool only because it appeared in the challenge README. The fallback if nothing better emerges is a retrieval-shaped tool (for example `search_sop_chunks`) so the model’s tool use is observable and useful.
