@@ -61,6 +61,8 @@ builder.Services.AddSingleton(sp =>
 	return client.GetEmbeddingClient(options.EmbeddingModel);
 });
 
+builder.Services.AddSingleton<ISopDocumentReader, FileSopDocumentReader>();
+
 builder.Services.AddSingleton<IChunkingService, PlaceholderChunkingService>();
 builder.Services.AddSingleton<IEmbeddingService, PlaceholderEmbeddingService>();
 builder.Services.AddSingleton<IVectorStoreService, FileVectorStoreService>();

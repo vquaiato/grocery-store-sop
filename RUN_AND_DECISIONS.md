@@ -89,6 +89,13 @@ Both are configured under `OpenAI` because the challenge uses two different mode
 
 [`backend/src/Api/Program.cs`](backend/src/Api/Program.cs) registers one `OpenAIClient` plus pre-built `ChatClient` and `EmbeddingClient` singletons bound to the configured model names. That keeps call sites simple (inject `ChatClient` or `EmbeddingClient` directly). An alternative is a single `OpenAIClient` registration and `GetChatClient` / `GetEmbeddingClient` at each use site; functionally equivalent.
 
+### SOP source path resolution
+
+The SOP file path is configured via `Challenge:SourceDocumentPath` in [`backend/src/Api/appsettings.json`](backend/src/Api/appsettings.json).
+
+- If the configured path is **absolute**, the API reads it as-is.
+- If the configured path is **relative**, the API resolves it relative to `IHostEnvironment.ContentRootPath` (the API project's content root) rather than the process working directory. This keeps the default scaffold value (`../../../../knowledge-base/Grocery_Store_SOP.md`) working even when the app is started from a different directory (or from tests/CI).
+
 ### Tool-calling scope (planned)
 
 Tool definitions and function-calling are required by the challenge rubric, but the **concrete tool** is intentionally **deferred** until after ingest and RAG chat work, so we do not implement an example tool only because it appeared in the challenge README. The fallback if nothing better emerges is a retrieval-shaped tool (for example `search_sop_chunks`) so the model’s tool use is observable and useful.
