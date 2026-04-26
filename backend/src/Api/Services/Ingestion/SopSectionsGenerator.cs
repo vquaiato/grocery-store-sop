@@ -1,9 +1,11 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Api.Models;
+using Api.Services.Infrastructure;
+using Api.Services.Tools;
 using OpenAI.Chat;
 
-namespace Api.Services;
+namespace Api.Services.Ingestion;
 
 public sealed class SopSectionsGenerator(
     IChatCompleter completer,

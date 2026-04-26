@@ -1,7 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
 using Api.Contracts;
-using Api.Services;
+using Api.Services.Infrastructure;
+using Api.Services.Ingestion;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;

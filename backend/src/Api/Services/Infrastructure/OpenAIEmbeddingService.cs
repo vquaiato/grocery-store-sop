@@ -1,6 +1,6 @@
 using OpenAI.Embeddings;
 
-namespace Api.Services;
+namespace Api.Services.Infrastructure;
 
 public sealed class OpenAIEmbeddingService(EmbeddingClient embeddingClient) : IEmbeddingService
 {

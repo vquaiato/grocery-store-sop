@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Api.Models;
 
-namespace Api.Services;
+namespace Api.Services.Infrastructure;
 
 public sealed class FileVectorStoreService(IConfiguration configuration, IWebHostEnvironment environment) : IVectorStoreService
 {

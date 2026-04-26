@@ -1,4 +1,6 @@
-namespace Api.Services;
+using Api.Services.Infrastructure;
+
+namespace Api.Services.Retrieval;
 
 public sealed class RetrievalService(
     IEmbeddingService embedder,

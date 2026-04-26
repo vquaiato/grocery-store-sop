@@ -1,5 +1,5 @@
 using Api.Contracts;
-using Api.Services;
+using Api.Services.Retrieval;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Api.Controllers;

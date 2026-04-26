@@ -1,9 +1,10 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Api.Models;
+using Api.Services.Infrastructure;
 using OpenAI.Chat;
 
-namespace Api.Services;
+namespace Api.Services.Tools;
 
 public sealed class SopToolRegistry(
     ISopSectionsCatalog catalog,

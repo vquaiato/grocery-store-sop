@@ -3,8 +3,10 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Api.Models;
+using Api.Services.Infrastructure;
+using Api.Services.Tools;
 
-namespace Api.Services;
+namespace Api.Services.Ingestion;
 
 public sealed class SopIngestService(
     FileSopDocumentReader reader,

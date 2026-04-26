@@ -1,6 +1,7 @@
 using System.Text.Json;
+using Api.Services.Infrastructure;
 
-namespace Api.Services;
+namespace Api.Services.Tools;
 
 public sealed class SopSectionsCatalog(
     IConfiguration configuration,

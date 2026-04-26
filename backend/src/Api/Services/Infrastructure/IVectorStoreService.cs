@@ -1,6 +1,6 @@
 using Api.Models;
 
-namespace Api.Services;
+namespace Api.Services.Infrastructure;
 
 public interface IVectorStoreService
 {

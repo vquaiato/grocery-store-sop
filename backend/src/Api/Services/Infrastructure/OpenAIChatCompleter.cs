@@ -1,6 +1,6 @@
 using OpenAI.Chat;
 
-namespace Api.Services;
+namespace Api.Services.Infrastructure;
 
 public sealed class OpenAIChatCompleter(ChatClient chatClient) : IChatCompleter
 {

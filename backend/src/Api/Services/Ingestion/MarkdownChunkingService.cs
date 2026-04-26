@@ -2,7 +2,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Api.Models;
 
-namespace Api.Services;
+namespace Api.Services.Ingestion;
 
 public sealed class MarkdownChunkingService
 {

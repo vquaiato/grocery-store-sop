@@ -1,4 +1,4 @@
-namespace Api.Services;
+namespace Api.Services.Infrastructure;
 
 public sealed record ChatToolInvocation(
     string CallId,

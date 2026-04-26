@@ -1,4 +1,4 @@
-namespace Api.Services;
+namespace Api.Services.Retrieval;
 
 public interface IRetrievalService
 {

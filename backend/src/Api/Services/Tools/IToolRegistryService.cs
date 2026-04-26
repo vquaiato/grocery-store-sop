@@ -1,6 +1,6 @@
 using OpenAI.Chat;
 
-namespace Api.Services;
+namespace Api.Services.Tools;
 
 public interface IToolRegistryService
 {

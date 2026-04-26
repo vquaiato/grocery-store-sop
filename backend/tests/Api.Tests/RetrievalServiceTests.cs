@@ -1,5 +1,6 @@
 using Api.Models;
-using Api.Services;
+using Api.Services.Infrastructure;
+using Api.Services.Retrieval;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 

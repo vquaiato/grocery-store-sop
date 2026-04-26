@@ -1,6 +1,9 @@
 using System.ClientModel;
 using Api.Configuration;
-using Api.Services;
+using Api.Services.Infrastructure;
+using Api.Services.Ingestion;
+using Api.Services.Retrieval;
+using Api.Services.Tools;
 using Microsoft.Extensions.Options;
 using OpenAI;
 

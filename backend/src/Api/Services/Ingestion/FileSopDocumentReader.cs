@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace Api.Services;
+namespace Api.Services.Ingestion;
 
 public sealed class FileSopDocumentReader(IHostEnvironment hostEnvironment, IConfiguration configuration)
 {

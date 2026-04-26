@@ -1,4 +1,4 @@
-using Api.Services;
+using Api.Services.Ingestion;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.FileProviders;

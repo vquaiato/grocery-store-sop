@@ -1,4 +1,5 @@
-using Api.Services;
+using Api.Services.Infrastructure;
+using Api.Services.Ingestion;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.FileProviders;

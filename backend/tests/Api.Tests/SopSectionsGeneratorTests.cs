@@ -1,5 +1,7 @@
 using Api.Models;
-using Api.Services;
+using Api.Services.Infrastructure;
+using Api.Services.Ingestion;
+using Api.Services.Tools;
 using Microsoft.Extensions.Logging.Abstractions;
 using OpenAI.Chat;
 using Xunit;

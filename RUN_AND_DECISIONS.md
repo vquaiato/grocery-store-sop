@@ -75,6 +75,17 @@ The chat UI is fully wired: the ingest panel triggers the real `/api/ingest` end
 
 The top-level [`README.md`](README.md) is the original challenge brief and is intentionally left untouched. Submission-level run steps and design rationale live in this file. The `README.md` files inside [`backend/`](backend/README.md), [`frontend/`](frontend/README.md), and [`backend/src/Api/Data/`](backend/src/Api/Data/README.md) describe what's actually implemented in their respective folders.
 
+### Services folder layout
+
+Service classes under [`backend/src/Api/Services/`](backend/src/Api/Services/) are split into four role-based sub-folders, each mirrored as a sub-namespace (`Api.Services.<Folder>`):
+
+- **`Ingestion/`** — reads, chunks, embeds, and persists the SOP and its derived sections catalog.
+- **`Retrieval/`** — turns a user question into vector hits and runs the grounded chat round-trip (including tool calls).
+- **`Tools/`** — function-calling tool registry and the SOP sections catalog the tools query against.
+- **`Infrastructure/`** — vendor-isolation seams (`IEmbeddingService`, `IChatCompleter`, `IVectorStoreService`) and small utilities (`PathNormalization`, `VectorMath`).
+
+Cross-folder dependencies flow Ingestion/Retrieval/Tools → Infrastructure (and Retrieval → Tools), never the reverse, which keeps Infrastructure as the only stable seam layer.
+
 ### Interfaces only when they earn their keep
 
 The backend started with one interface per service (boilerplate-style). After the pipeline stabilized we did one cleanup pass with the rule:
@@ -83,16 +94,16 @@ The backend started with one interface per service (boilerplate-style). After th
 
 **Survived** (each pulls real weight in the test suite or as an SDK seam):
 
-- [`IEmbeddingService`](backend/src/Api/Services/IEmbeddingService.cs) — wraps OpenAI's `EmbeddingClient`; stubbed by `RetrievalServiceTests`, `SopIngestServiceTests`, `IngestEndpointTests`.
-- [`IChatCompleter`](backend/src/Api/Services/IChatCompleter.cs) — wraps OpenAI's `ChatClient`; stubbed by `OpenAIRetrievalChatServiceTests`, `SopSectionsGeneratorTests`, `IngestEndpointTests`.
-- [`IVectorStoreService`](backend/src/Api/Services/IVectorStoreService.cs) — file-IO seam; stubbed by `RetrievalServiceTests`, `SopToolRegistryTests`.
-- [`IRetrievalService`](backend/src/Api/Services/IRetrievalService.cs) — composition seam used to test the chat round-trip without real embeddings; stubbed by `OpenAIRetrievalChatServiceTests`.
-- [`IToolRegistryService`](backend/src/Api/Services/IToolRegistryService.cs) — stubbed by `OpenAIRetrievalChatServiceTests`.
-- [`ISopSectionsCatalog`](backend/src/Api/Services/ISopSectionsCatalog.cs) — stubbed by `SopSectionsCatalogTests` and `SopToolRegistryTests`.
+- [`IEmbeddingService`](backend/src/Api/Services/Infrastructure/IEmbeddingService.cs) — wraps OpenAI's `EmbeddingClient`; stubbed by `RetrievalServiceTests`, `SopIngestServiceTests`, `IngestEndpointTests`.
+- [`IChatCompleter`](backend/src/Api/Services/Infrastructure/IChatCompleter.cs) — wraps OpenAI's `ChatClient`; stubbed by `OpenAIRetrievalChatServiceTests`, `SopSectionsGeneratorTests`, `IngestEndpointTests`.
+- [`IVectorStoreService`](backend/src/Api/Services/Infrastructure/IVectorStoreService.cs) — file-IO seam; stubbed by `RetrievalServiceTests`, `SopToolRegistryTests`.
+- [`IRetrievalService`](backend/src/Api/Services/Retrieval/IRetrievalService.cs) — composition seam used to test the chat round-trip without real embeddings; stubbed by `OpenAIRetrievalChatServiceTests`.
+- [`IToolRegistryService`](backend/src/Api/Services/Tools/IToolRegistryService.cs) — stubbed by `OpenAIRetrievalChatServiceTests`.
+- [`ISopSectionsCatalog`](backend/src/Api/Services/Tools/ISopSectionsCatalog.cs) — stubbed by `SopSectionsCatalogTests` and `SopToolRegistryTests`.
 
 **Removed** (one impl, one consumer, no test stubs):
 
-- `IIngestService` → `IngestController` depends on `SopIngestService` directly. `IngestResult` moved to [`SopIngestService.cs`](backend/src/Api/Services/SopIngestService.cs) at namespace level.
+- `IIngestService` → `IngestController` depends on `SopIngestService` directly. `IngestResult` moved to [`SopIngestService.cs`](backend/src/Api/Services/Ingestion/SopIngestService.cs) at namespace level.
 - `IRetrievalChatService` → `ChatController` depends on `OpenAIRetrievalChatService` directly.
 - `IChunkingService` → `SopIngestService` depends on `MarkdownChunkingService` directly. `PlaceholderChunkingService` (a leftover scaffold class that just threw `NotImplementedException`) was deleted in the same pass.
 - `ISopDocumentReader` → `SopIngestService` depends on `FileSopDocumentReader` directly.
@@ -121,7 +132,7 @@ The SOP file path is configured via `Challenge:SourceDocumentPath` in [`backend/
 
 - If the path is **absolute**, the API reads it as-is.
 - If the path is **relative**, the API resolves it relative to `IHostEnvironment.ContentRootPath` (the API project's content root) rather than the process working directory. This keeps the default scaffold value (`../../../../knowledge-base/Grocery_Store_SOP.md`) working even when the app is started from a different directory or from tests/CI.
-- **`../` overshoot fallback**: if the resolved path doesn't exist, [`FileSopDocumentReader.ResolveAbsolutePath`](backend/src/Api/Services/FileSopDocumentReader.cs) iteratively strips one leading `../` segment at a time and retries. The default `../../../../knowledge-base/...` value is calibrated for `dotnet run` from the bin output directory; the fallback makes it work from `backend/src/Api/` and the repo root too, without requiring callers to know the exact depth.
+- **`../` overshoot fallback**: if the resolved path doesn't exist, [`FileSopDocumentReader.ResolveAbsolutePath`](backend/src/Api/Services/Ingestion/FileSopDocumentReader.cs) iteratively strips one leading `../` segment at a time and retries. The default `../../../../knowledge-base/...` value is calibrated for `dotnet run` from the bin output directory; the fallback makes it work from `backend/src/Api/` and the repo root too, without requiring callers to know the exact depth.
 
 ### Ingest idempotency
 
@@ -161,15 +172,15 @@ Future evolution: improve retrieval for multi-turn conversations by (a) bufferin
 
 ### Tool-calling (implemented)
 
-This submission implements **two** tools, registered in [`backend/src/Api/Services/SopToolRegistry.cs`](backend/src/Api/Services/SopToolRegistry.cs) and exposed to the model via OpenAI function-calling.
+This submission implements **two** tools, registered in [`backend/src/Api/Services/Tools/SopToolRegistry.cs`](backend/src/Api/Services/Tools/SopToolRegistry.cs) and exposed to the model via OpenAI function-calling.
 
 #### `list_sop_sections`
 
 Handles discovery-style prompts like *"what can you help me with?"* or *"list procedures"*.
 
 - **Why grouped**: a 6–8 item menu is easier to browse than the raw 17 top-level headings (or ~70 subsections) and helps the model guide the user to the right procedure area.
-- **Why generated at ingest**: the groupings are produced **once per ingest** by [`SopSectionsGenerator`](backend/src/Api/Services/SopSectionsGenerator.cs) using a small LLM call, and persisted next to the vector store as `vector-store.sections.json`. They automatically refresh if the SOP changes, without hard-coding a taxonomy.
-- **Free-text drill-in**: the tool accepts an optional `groupId` string. It can be a group id, a section number like `"7"`, or free text like `"stock"`. [`SopSectionsCatalog.Resolve`](backend/src/Api/Services/SopSectionsCatalog.cs) walks a deterministic matching order: id → section number → label/description substring → keyword match. When a group is resolved, the response includes its label, description, and list of section headings; otherwise the response repeats the menu so the model can re-prompt.
+- **Why generated at ingest**: the groupings are produced **once per ingest** by [`SopSectionsGenerator`](backend/src/Api/Services/Ingestion/SopSectionsGenerator.cs) using a small LLM call, and persisted next to the vector store as `vector-store.sections.json`. They automatically refresh if the SOP changes, without hard-coding a taxonomy.
+- **Free-text drill-in**: the tool accepts an optional `groupId` string. It can be a group id, a section number like `"7"`, or free text like `"stock"`. [`SopSectionsCatalog.Resolve`](backend/src/Api/Services/Tools/SopSectionsCatalog.cs) walks a deterministic matching order: id → section number → label/description substring → keyword match. When a group is resolved, the response includes its label, description, and list of section headings; otherwise the response repeats the menu so the model can re-prompt.
 
 #### `get_checklist`
 
@@ -182,7 +193,7 @@ Returns a structured checklist (opening / closing / receiving) reconstructed fro
 
 #### Chat round-trip
 
-When `UseTools=true` (default), [`OpenAIRetrievalChatService`](backend/src/Api/Services/OpenAIRetrievalChatService.cs) lets the model choose tool calls via `ChatToolChoice.CreateAutoChoice()`. If the model calls a tool, the API executes it, appends results as `ToolChatMessage` entries, and performs another model call to produce the final answer. A small **iteration cap** (default 3) prevents unbounded loops. The names of the tools the model actually invoked are returned in `ChatResponse.ToolCalls` for the UI to display.
+When `UseTools=true` (default), [`OpenAIRetrievalChatService`](backend/src/Api/Services/Retrieval/OpenAIRetrievalChatService.cs) lets the model choose tool calls via `ChatToolChoice.CreateAutoChoice()`. If the model calls a tool, the API executes it, appends results as `ToolChatMessage` entries, and performs another model call to produce the final answer. A small **iteration cap** (default 3) prevents unbounded loops. The names of the tools the model actually invoked are returned in `ChatResponse.ToolCalls` for the UI to display.
 
 ### Frontend UX decisions
 
@@ -202,7 +213,7 @@ A handful of small choices in the React app deserve explicit notes:
 The fix is two layers:
 
 - **Source of truth**: `appsettings.json` uses forward slashes, which .NET handles correctly on Windows too.
-- **Defensive normalization**: every call site that reads a configured path goes through [`PathNormalization.NormalizeConfiguredPath`](backend/src/Api/Services/PathNormalization.cs), which replaces any `\` with `/` before path resolution. This keeps the system tolerant of values pasted in from environment variables or other config sources without requiring contributors to remember the rule.
+- **Defensive normalization**: every call site that reads a configured path goes through [`PathNormalization.NormalizeConfiguredPath`](backend/src/Api/Services/Infrastructure/PathNormalization.cs), which replaces any `\` with `/` before path resolution. This keeps the system tolerant of values pasted in from environment variables or other config sources without requiring contributors to remember the rule.
 
 We deliberately did **not** swap to `Path.DirectorySeparatorChar` here. That property is OS-specific and would produce different artifact paths on Windows vs Unix; we want the configured path to mean the same thing everywhere, and only the in-process resolved absolute path to be OS-specific (which `Path.GetFullPath` handles for us).
 

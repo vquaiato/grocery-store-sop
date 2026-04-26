@@ -1,4 +1,4 @@
-namespace Api.Services;
+namespace Api.Services.Tools;
 
 public sealed record SopGroup(
     string Id,

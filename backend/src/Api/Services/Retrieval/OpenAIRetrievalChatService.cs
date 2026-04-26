@@ -1,8 +1,10 @@
 using System.Text.RegularExpressions;
 using Api.Contracts;
+using Api.Services.Infrastructure;
+using Api.Services.Tools;
 using OpenAI.Chat;
 
-namespace Api.Services;
+namespace Api.Services.Retrieval;
 
 public sealed partial class OpenAIRetrievalChatService(
     IChatCompleter completer,
