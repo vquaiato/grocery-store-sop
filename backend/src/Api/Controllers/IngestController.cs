@@ -13,7 +13,10 @@ public sealed class IngestController(IIngestService ingestService) : ControllerB
         [FromBody] IngestRequest? request,
         CancellationToken cancellationToken)
     {
-        var result = await ingestService.IngestAsync(request?.ForceReingest ?? false, cancellationToken);
+        var result = await ingestService.IngestAsync(
+            request?.SourcePath,
+            request?.ForceReingest ?? false,
+            cancellationToken);
 
         return Ok(new IngestResponse
         {

@@ -24,12 +24,15 @@ public sealed class SopIngestService(
     private readonly string _sectionsPath = ResolveArtifactPath(configuration, environment) + ".sections.json";
     private readonly SemaphoreSlim _gate = new(1, 1);
 
-    public async Task<IngestResult> IngestAsync(bool forceReingest, CancellationToken cancellationToken = default)
+    public async Task<IngestResult> IngestAsync(
+        string? sourcePath,
+        bool forceReingest,
+        CancellationToken cancellationToken = default)
     {
         await _gate.WaitAsync(cancellationToken);
         try
         {
-            var (content, sourceName) = await reader.ReadAsync(cancellationToken);
+            var (content, sourceName) = await reader.ReadAsync(sourcePath, cancellationToken);
             var sourceHash = ComputeSha256Hex(content);
             var metaPath = GetMetaPath(_vectorStorePath);
             var existingMeta = await TryReadMetaAsync(metaPath, cancellationToken);
@@ -192,6 +195,7 @@ public sealed class SopIngestService(
     private static string ResolveArtifactPath(IConfiguration configuration, IWebHostEnvironment environment)
     {
         var configuredPath = configuration["Challenge:VectorStoreJsonPath"] ?? "Data/vector-store.json";
+        configuredPath = PathNormalization.NormalizeConfiguredPath(configuredPath);
 
         return Path.IsPathRooted(configuredPath)
             ? configuredPath

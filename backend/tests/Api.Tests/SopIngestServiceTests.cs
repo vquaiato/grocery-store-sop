@@ -25,7 +25,7 @@ public sealed class SopIngestServiceTests
     {
         await using var ctx = await IngestTestContext.CreateAsync(SampleMarkdown);
 
-        var result = await ctx.Service.IngestAsync(forceReingest: false);
+        var result = await ctx.Service.IngestAsync(sourcePath: null, forceReingest: false);
 
         Assert.True(result.Reingested);
         Assert.True(result.ChunksCreated > 0);
@@ -50,11 +50,11 @@ public sealed class SopIngestServiceTests
     {
         await using var ctx = await IngestTestContext.CreateAsync(SampleMarkdown);
 
-        var first = await ctx.Service.IngestAsync(forceReingest: false);
+        var first = await ctx.Service.IngestAsync(sourcePath: null, forceReingest: false);
         var batchCallsAfterFirst = ctx.Embedder.BatchCallCount;
         var sectionsLastWrite = File.GetLastWriteTimeUtc(ctx.SectionsPath);
 
-        var second = await ctx.Service.IngestAsync(forceReingest: false);
+        var second = await ctx.Service.IngestAsync(sourcePath: null, forceReingest: false);
 
         Assert.True(first.Reingested);
         Assert.False(second.Reingested);
@@ -68,12 +68,12 @@ public sealed class SopIngestServiceTests
     {
         await using var ctx = await IngestTestContext.CreateAsync(SampleMarkdown);
 
-        var first = await ctx.Service.IngestAsync(forceReingest: false);
+        var first = await ctx.Service.IngestAsync(sourcePath: null, forceReingest: false);
         Assert.True(first.Reingested);
 
         await ctx.OverwriteSourceAsync(SampleMarkdown + "\n\n## Extra\n\nNew section after edit.\n");
 
-        var second = await ctx.Service.IngestAsync(forceReingest: false);
+        var second = await ctx.Service.IngestAsync(sourcePath: null, forceReingest: false);
 
         Assert.True(second.Reingested);
         Assert.True(second.ChunksCreated >= first.ChunksCreated);
@@ -84,13 +84,13 @@ public sealed class SopIngestServiceTests
     {
         await using var ctx = await IngestTestContext.CreateAsync(SampleMarkdown);
 
-        var first = await ctx.Service.IngestAsync(forceReingest: false);
+        var first = await ctx.Service.IngestAsync(sourcePath: null, forceReingest: false);
         Assert.True(first.Reingested);
 
         var batchCallsAfterFirst = ctx.Embedder.BatchCallCount;
         var sectionsLastWrite = File.GetLastWriteTimeUtc(ctx.SectionsPath);
 
-        var second = await ctx.Service.IngestAsync(forceReingest: true);
+        var second = await ctx.Service.IngestAsync(sourcePath: null, forceReingest: true);
 
         Assert.True(second.Reingested);
         Assert.True(ctx.Embedder.BatchCallCount > batchCallsAfterFirst);
@@ -102,8 +102,8 @@ public sealed class SopIngestServiceTests
     {
         await using var ctx = await IngestTestContext.CreateAsync(SampleMarkdown);
 
-        var task1 = Task.Run(() => ctx.Service.IngestAsync(forceReingest: false));
-        var task2 = Task.Run(() => ctx.Service.IngestAsync(forceReingest: false));
+        var task1 = Task.Run(() => ctx.Service.IngestAsync(sourcePath: null, forceReingest: false));
+        var task2 = Task.Run(() => ctx.Service.IngestAsync(sourcePath: null, forceReingest: false));
 
         var results = await Task.WhenAll(task1, task2);
 

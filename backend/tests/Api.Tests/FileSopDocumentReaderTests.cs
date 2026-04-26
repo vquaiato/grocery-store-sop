@@ -28,7 +28,7 @@ public sealed class FileSopDocumentReaderTests
                 .Build();
 
             var reader = new FileSopDocumentReader(hostEnv, config);
-            var (content, sourceName) = await reader.ReadAsync();
+            var (content, sourceName) = await reader.ReadAsync(sourcePathOverride: null);
 
             Assert.Equal("hello-from-relative", content);
             Assert.Equal("Grocery_Store_SOP.md", sourceName);
@@ -57,7 +57,7 @@ public sealed class FileSopDocumentReaderTests
                 .Build();
 
             var reader = new FileSopDocumentReader(hostEnv, config);
-            var (content, sourceName) = await reader.ReadAsync();
+            var (content, sourceName) = await reader.ReadAsync(sourcePathOverride: null);
 
             Assert.Equal("hello-from-absolute", content);
             Assert.Equal("SOP.md", sourceName);
@@ -87,7 +87,7 @@ public sealed class FileSopDocumentReaderTests
 
             var reader = new FileSopDocumentReader(hostEnv, config);
 
-            var ex = await Assert.ThrowsAsync<FileNotFoundException>(() => reader.ReadAsync());
+            var ex = await Assert.ThrowsAsync<FileNotFoundException>(() => reader.ReadAsync(sourcePathOverride: null));
             Assert.EndsWith(Path.Combine("knowledge-base", "missing.md"), ex.FileName);
         }
         finally

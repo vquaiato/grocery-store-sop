@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react'
 import { apiClient } from '../services/apiClient'
-import type { ChatMessage, Citation, StatusMessage } from '../types/chat'
+import type { ChatMessage, Citation, IngestResponse, StatusMessage } from '../types/chat'
 import { ChatComposer } from '../components/ChatComposer'
 import { ChatTranscript } from '../components/ChatTranscript'
 import { CitationsPanel } from '../components/CitationsPanel'
 import { IngestPanel } from '../components/IngestPanel'
 import { StatusBanner } from '../components/StatusBanner'
+import { ToolsUsedPanel } from '../components/ToolsUsedPanel'
 
 const defaultSourcePath = '../../../../knowledge-base/Grocery_Store_SOP.md'
+const emptyStoreMessage = `I don't have that in the SOP.`
 
 function createMessage(role: ChatMessage['role'], content: string): ChatMessage {
   return {
@@ -25,6 +27,9 @@ export function ChatPage() {
   const [isSending, setIsSending] = useState(false)
   const [isIngesting, setIsIngesting] = useState(false)
   const [citations, setCitations] = useState<Citation[]>([])
+  const [toolCalls, setToolCalls] = useState<string[]>([])
+  const [ingestResult, setIngestResult] = useState<IngestResponse | null>(null)
+  const [activeCitationNumber, setActiveCitationNumber] = useState<number | null>(null)
   const [status, setStatus] = useState<StatusMessage>({
     tone: 'info',
     message: 'Checking backend health...',
@@ -32,9 +37,23 @@ export function ChatPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([
     createMessage(
       'assistant',
-      'This is a baseline scaffold. Chat, retrieval, citations, and vector-store persistence are intentionally left unimplemented for the challenge.',
+      `Hi! Ask me anything about the store SOP. Tip: try 'what can you help me with?' or 'show me the closing checklist'.`,
     ),
   ])
+
+  function handleCitationClick(citationNumber: number) {
+    setActiveCitationNumber(citationNumber)
+
+    window.requestAnimationFrame(() => {
+      document
+        .getElementById(`citation-${citationNumber}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    })
+
+    window.setTimeout(() => {
+      setActiveCitationNumber((current) => (current === citationNumber ? null : current))
+    }, 1500)
+  }
 
   useEffect(() => {
     let isCancelled = false
@@ -78,9 +97,10 @@ export function ChatPage() {
         forceReingest: false,
       })
 
+      setIngestResult(response)
       setStatus({
-        tone: response.isPlaceholder ? 'warning' : 'success',
-        message: `${response.message} Vector store: ${response.vectorStorePath}`,
+        tone: 'success',
+        message: `${response.message} Chunks: ${response.chunksCreated} Records: ${response.recordsPersisted}`,
       })
     } catch (error) {
       setStatus({
@@ -122,8 +142,18 @@ export function ChatPage() {
         createMessage('assistant', response.assistantMessage),
       ])
       setCitations(response.citations)
+      setToolCalls(response.toolCalls)
+
+      if (response.citations.length === 0 && response.assistantMessage.trim() === emptyStoreMessage) {
+        setStatus({
+          tone: 'warning',
+          message: `It looks like the SOP isn't ingested yet. Run Ingest first.`,
+        })
+        return
+      }
+
       setStatus({
-        tone: response.isPlaceholder ? 'warning' : 'success',
+        tone: 'success',
         message: `Chat response received with status '${response.status}'.`,
       })
     } catch (error) {
@@ -151,7 +181,7 @@ export function ChatPage() {
           </p>
         </header>
         <StatusBanner status={status} />
-        <ChatTranscript messages={messages} />
+        <ChatTranscript messages={messages} onCitationClick={handleCitationClick} />
         <ChatComposer value={draft} onChange={setDraft} onSubmit={handleSend} isBusy={isSending} />
       </section>
 
@@ -161,8 +191,10 @@ export function ChatPage() {
           onSourcePathChange={setSourcePath}
           onIngest={handleIngest}
           isBusy={isIngesting}
+          ingestResult={ingestResult}
         />
-        <CitationsPanel citations={citations} />
+        <ToolsUsedPanel toolCalls={toolCalls} />
+        <CitationsPanel citations={citations} activeCitationNumber={activeCitationNumber} />
       </aside>
     </main>
   )

@@ -2,7 +2,10 @@ namespace Api.Services;
 
 public interface IIngestService
 {
-    Task<IngestResult> IngestAsync(bool forceReingest, CancellationToken cancellationToken = default);
+    Task<IngestResult> IngestAsync(
+        string? sourcePath,
+        bool forceReingest,
+        CancellationToken cancellationToken = default);
 }
 
 public sealed record IngestResult(

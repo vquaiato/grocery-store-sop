@@ -10,8 +10,11 @@ export interface ChatMessage {
 }
 
 export interface Citation {
+  number?: number
   source: string
+  headingPath?: string
   snippet: string
+  score?: number
   startLine?: number
   endLine?: number
 }

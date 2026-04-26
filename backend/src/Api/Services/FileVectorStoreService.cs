@@ -133,6 +133,7 @@ public sealed class FileVectorStoreService(IConfiguration configuration, IWebHos
     private static string ResolveArtifactPath(IConfiguration configuration, IWebHostEnvironment environment)
     {
         var configuredPath = configuration["Challenge:VectorStoreJsonPath"] ?? "Data/vector-store.json";
+        configuredPath = PathNormalization.NormalizeConfiguredPath(configuredPath);
 
         return Path.IsPathRooted(configuredPath)
             ? configuredPath

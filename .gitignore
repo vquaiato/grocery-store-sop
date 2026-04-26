@@ -68,6 +68,6 @@ Thumbs.db
 .env.*.local
 
 # Local RAG artifacts
-vector-store*.json
-vector-store*.meta.json
-vector-store*.sections.json
+*vector-store*.json
+*vector-store*.meta.json
+*vector-store*.sections.json

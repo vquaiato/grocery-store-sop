@@ -1,15 +1,18 @@
+import type { IngestResponse } from '../types/chat'
+
 interface IngestPanelProps {
   sourcePath: string
   onSourcePathChange: (value: string) => void
   onIngest: () => void
   isBusy: boolean
+  ingestResult: IngestResponse | null
 }
 
-export function IngestPanel({ sourcePath, onSourcePathChange, onIngest, isBusy }: IngestPanelProps) {
+export function IngestPanel({ sourcePath, onSourcePathChange, onIngest, isBusy, ingestResult }: IngestPanelProps) {
   return (
     <section className="sidebar-card" aria-labelledby="ingest-heading">
       <h2 id="ingest-heading">Ingest</h2>
-      <p>Use the backend-ready default path for the provided SOP and trigger the placeholder ingest endpoint.</p>
+      <p>Ingest the SOP into the local vector store. Re-running is idempotent unless the source changed.</p>
       <label htmlFor="source-path">Source document path</label>
       <input
         id="source-path"
@@ -24,6 +27,23 @@ export function IngestPanel({ sourcePath, onSourcePathChange, onIngest, isBusy }
           {isBusy ? 'Ingesting...' : 'Run Ingest'}
         </button>
       </div>
+
+      {ingestResult ? (
+        <dl className="ingest-stats" aria-label="Latest ingest result">
+          <div>
+            <dt>Chunks</dt>
+            <dd>{ingestResult.chunksCreated}</dd>
+          </div>
+          <div>
+            <dt>Records</dt>
+            <dd>{ingestResult.recordsPersisted}</dd>
+          </div>
+          <div className="ingest-path">
+            <dt>Vector store</dt>
+            <dd>{ingestResult.vectorStorePath}</dd>
+          </div>
+        </dl>
+      ) : null}
     </section>
   )
 }

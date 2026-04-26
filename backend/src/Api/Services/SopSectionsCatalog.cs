@@ -164,6 +164,7 @@ public sealed class SopSectionsCatalog(
     private static string ResolveSectionsPath(IConfiguration configuration, IWebHostEnvironment environment)
     {
         var configuredPath = configuration["Challenge:VectorStoreJsonPath"] ?? "Data/vector-store.json";
+        configuredPath = PathNormalization.NormalizeConfiguredPath(configuredPath);
         var vectorStorePath = Path.IsPathRooted(configuredPath)
             ? configuredPath
             : Path.GetFullPath(Path.Combine(environment.ContentRootPath, configuredPath));
