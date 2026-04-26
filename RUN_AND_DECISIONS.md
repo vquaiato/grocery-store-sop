@@ -120,6 +120,18 @@ The retrieval helper (`IRetrievalService`) returns:
 
 If the vector store is empty (i.e. ingest hasn’t been run yet), retrieval returns an **empty result** and emits a structured **info log**. In a production setting, this should also emit a custom metric (e.g. `retrieval_empty_total`) so engineers can alert on it, rather than surfacing user-facing errors that could drive support pressure.
 
+### Chat (RAG) shape
+
+`POST /api/chat` is implemented as a **retrieval-augmented chat**:
+
+- The retrieval query is the **latest user message only** (not a rewritten multi-turn summary).
+- The chat prompt injects the retrieval `ContextBlock` and instructs the model to answer **strictly from SOP context**, emitting numbered citation markers like `[1]`, `[2]` inline.
+- The API response returns **only** the citations the model actually referenced via `[N]` markers (the UI is not responsible for deciding which citations apply).
+
+If retrieval returns no context (e.g. ingest hasn’t been run yet), chat still responds but is instructed to say: **“I don't have that in the SOP.”** and returns no citations.
+
+Future evolution: improve retrieval for multi-turn conversations by (a) buffering quick successive messages in an X-second window and (b) using a cheap LLM call to rewrite the buffered history into a standalone retrieval query.
+
 ### Tool-calling scope (planned)
 
 Tool definitions and function-calling are required by the challenge rubric, but the **concrete tool** is intentionally **deferred** until after ingest and RAG chat work, so we do not implement an example tool only because it appeared in the challenge README. The fallback if nothing better emerges is a retrieval-shaped tool (for example `search_sop_chunks`) so the model’s tool use is observable and useful.
