@@ -105,6 +105,21 @@ The SOP file path is configured via `Challenge:SourceDocumentPath` in [`backend/
 - If `ForceReingest=false` and the side-car hash matches the current document **and** the vector store already has records, ingest is skipped and the existing store is reused.
 - If `ForceReingest=true` or the hash changed (document edited) or the store is empty, the pipeline re-runs (read → chunk → embed → save).
 
+### Retrieval formatting and empty-store behavior
+
+The retrieval helper (`IRetrievalService`) returns:
+
+- A list of top-K matches (with score + metadata), and
+- A **pre-formatted context block** that the chat prompt can inject directly.
+
+**Citations** use numbered markers like `[1]`, `[2]`, … because they are:
+
+- Easier for the model to reproduce verbatim,
+- Easy to render in the UI, and
+- Decoupled from longer source paths/IDs.
+
+If the vector store is empty (i.e. ingest hasn’t been run yet), retrieval returns an **empty result** and emits a structured **info log**. In a production setting, this should also emit a custom metric (e.g. `retrieval_empty_total`) so engineers can alert on it, rather than surfacing user-facing errors that could drive support pressure.
+
 ### Tool-calling scope (planned)
 
 Tool definitions and function-calling are required by the challenge rubric, but the **concrete tool** is intentionally **deferred** until after ingest and RAG chat work, so we do not implement an example tool only because it appeared in the challenge README. The fallback if nothing better emerges is a retrieval-shaped tool (for example `search_sop_chunks`) so the model’s tool use is observable and useful.

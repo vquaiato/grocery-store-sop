@@ -67,6 +67,7 @@ builder.Services.AddSingleton<IChunkingService, MarkdownChunkingService>();
 builder.Services.AddSingleton<IEmbeddingService, OpenAIEmbeddingService>();
 builder.Services.AddSingleton<IVectorStoreService, FileVectorStoreService>();
 builder.Services.AddSingleton<IIngestService, SopIngestService>();
+builder.Services.AddSingleton<IRetrievalService, RetrievalService>();
 builder.Services.AddSingleton<IToolRegistryService, PlaceholderToolRegistryService>();
 builder.Services.AddSingleton<IRetrievalChatService, PlaceholderRetrievalChatService>();
 
