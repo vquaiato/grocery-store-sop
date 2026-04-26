@@ -96,6 +96,15 @@ The SOP file path is configured via `Challenge:SourceDocumentPath` in [`backend/
 - If the configured path is **absolute**, the API reads it as-is.
 - If the configured path is **relative**, the API resolves it relative to `IHostEnvironment.ContentRootPath` (the API project's content root) rather than the process working directory. This keeps the default scaffold value (`../../../../knowledge-base/Grocery_Store_SOP.md`) working even when the app is started from a different directory (or from tests/CI).
 
+### Ingest idempotency
+
+`POST /api/ingest` is designed to be safe to call multiple times.
+
+- The service computes a **SHA-256 hash** of the source document content.
+- It writes a side-car metadata file next to the vector store JSON: `<vector-store-path>.meta.json`.
+- If `ForceReingest=false` and the side-car hash matches the current document **and** the vector store already has records, ingest is skipped and the existing store is reused.
+- If `ForceReingest=true` or the hash changed (document edited) or the store is empty, the pipeline re-runs (read → chunk → embed → save).
+
 ### Tool-calling scope (planned)
 
 Tool definitions and function-calling are required by the challenge rubric, but the **concrete tool** is intentionally **deferred** until after ingest and RAG chat work, so we do not implement an example tool only because it appeared in the challenge README. The fallback if nothing better emerges is a retrieval-shaped tool (for example `search_sop_chunks`) so the model’s tool use is observable and useful.

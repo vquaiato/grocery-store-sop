@@ -1,27 +1,29 @@
 using Api.Contracts;
+using Api.Services;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public sealed class IngestController(IConfiguration configuration) : ControllerBase
+public sealed class IngestController(IIngestService ingestService) : ControllerBase
 {
     [HttpPost]
-    public ActionResult<IngestResponse> Post([FromBody] IngestRequest? request)
+    public async Task<ActionResult<IngestResponse>> Post(
+        [FromBody] IngestRequest? request,
+        CancellationToken cancellationToken)
     {
-        var configuredSourcePath = configuration["Challenge:SourceDocumentPath"] ?? "../../../../knowledge-base/Grocery_Store_SOP.md";
-        var vectorStorePath = configuration["Challenge:VectorStoreJsonPath"] ?? "Data/vector-store.json";
+        var result = await ingestService.IngestAsync(request?.ForceReingest ?? false, cancellationToken);
 
         return Ok(new IngestResponse
         {
             Accepted = true,
-            Message = "TODO: implement SOP loading, chunking, embedding, and optional vector-store persistence. The scaffold currently reports the configured paths only.",
-            SourcePath = string.IsNullOrWhiteSpace(request?.SourcePath) ? configuredSourcePath : request!.SourcePath,
-            ChunksCreated = 0,
-            RecordsPersisted = 0,
-            VectorStorePath = vectorStorePath,
-            IsPlaceholder = true
+            Message = result.Message,
+            SourcePath = result.SourcePath,
+            ChunksCreated = result.ChunksCreated,
+            RecordsPersisted = result.RecordsPersisted,
+            VectorStorePath = result.VectorStorePath,
+            IsPlaceholder = false
         });
     }
 }
