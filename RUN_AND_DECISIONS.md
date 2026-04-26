@@ -75,6 +75,30 @@ The chat UI is fully wired: the ingest panel triggers the real `/api/ingest` end
 
 The top-level [`README.md`](README.md) is the original challenge brief and is intentionally left untouched. Submission-level run steps and design rationale live in this file. The `README.md` files inside [`backend/`](backend/README.md), [`frontend/`](frontend/README.md), and [`backend/src/Api/Data/`](backend/src/Api/Data/README.md) describe what's actually implemented in their respective folders.
 
+### Interfaces only when they earn their keep
+
+The backend started with one interface per service (boilerplate-style). After the pipeline stabilized we did one cleanup pass with the rule:
+
+> Add an interface only when at least one of these is true: there is a real second implementation, the interface isolates a `sealed`/hard-to-mock SDK type, or at least one test stubs it.
+
+**Survived** (each pulls real weight in the test suite or as an SDK seam):
+
+- [`IEmbeddingService`](backend/src/Api/Services/IEmbeddingService.cs) — wraps OpenAI's `EmbeddingClient`; stubbed by `RetrievalServiceTests`, `SopIngestServiceTests`, `IngestEndpointTests`.
+- [`IChatCompleter`](backend/src/Api/Services/IChatCompleter.cs) — wraps OpenAI's `ChatClient`; stubbed by `OpenAIRetrievalChatServiceTests`, `SopSectionsGeneratorTests`, `IngestEndpointTests`.
+- [`IVectorStoreService`](backend/src/Api/Services/IVectorStoreService.cs) — file-IO seam; stubbed by `RetrievalServiceTests`, `SopToolRegistryTests`.
+- [`IRetrievalService`](backend/src/Api/Services/IRetrievalService.cs) — composition seam used to test the chat round-trip without real embeddings; stubbed by `OpenAIRetrievalChatServiceTests`.
+- [`IToolRegistryService`](backend/src/Api/Services/IToolRegistryService.cs) — stubbed by `OpenAIRetrievalChatServiceTests`.
+- [`ISopSectionsCatalog`](backend/src/Api/Services/ISopSectionsCatalog.cs) — stubbed by `SopSectionsCatalogTests` and `SopToolRegistryTests`.
+
+**Removed** (one impl, one consumer, no test stubs):
+
+- `IIngestService` → `IngestController` depends on `SopIngestService` directly. `IngestResult` moved to [`SopIngestService.cs`](backend/src/Api/Services/SopIngestService.cs) at namespace level.
+- `IRetrievalChatService` → `ChatController` depends on `OpenAIRetrievalChatService` directly.
+- `IChunkingService` → `SopIngestService` depends on `MarkdownChunkingService` directly. `PlaceholderChunkingService` (a leftover scaffold class that just threw `NotImplementedException`) was deleted in the same pass.
+- `ISopDocumentReader` → `SopIngestService` depends on `FileSopDocumentReader` directly.
+
+The cleanup needed zero test-source edits — the existing tests already constructed these classes concretely.
+
 ### OpenAI configuration and startup behavior
 
 - Use the official **OpenAI .NET SDK** (`OpenAI` NuGet package) with strongly typed options in [`backend/src/Api/Configuration/OpenAIOptions.cs`](backend/src/Api/Configuration/OpenAIOptions.cs).

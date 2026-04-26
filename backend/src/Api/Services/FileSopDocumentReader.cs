@@ -2,7 +2,7 @@ using System.Text;
 
 namespace Api.Services;
 
-public sealed class FileSopDocumentReader(IHostEnvironment hostEnvironment, IConfiguration configuration) : ISopDocumentReader
+public sealed class FileSopDocumentReader(IHostEnvironment hostEnvironment, IConfiguration configuration)
 {
     public async Task<(string Content, string SourceName)> ReadAsync(
         string? sourcePathOverride,

@@ -4,7 +4,7 @@ using Api.Models;
 
 namespace Api.Services;
 
-public sealed class MarkdownChunkingService : IChunkingService
+public sealed class MarkdownChunkingService
 {
     private const int DefaultMaxChunkChars = 1800;
     private const int DefaultOverlapChars = 250;

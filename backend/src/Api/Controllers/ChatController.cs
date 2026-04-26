@@ -6,7 +6,7 @@ namespace Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public sealed class ChatController(IRetrievalChatService retrievalChatService) : ControllerBase
+public sealed class ChatController(OpenAIRetrievalChatService retrievalChatService) : ControllerBase
 {
     [HttpPost]
     public async Task<ActionResult<ChatResponse>> Post([FromBody] ChatRequest request, CancellationToken cancellationToken)

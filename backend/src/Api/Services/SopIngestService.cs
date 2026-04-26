@@ -7,13 +7,13 @@ using Api.Models;
 namespace Api.Services;
 
 public sealed class SopIngestService(
-    ISopDocumentReader reader,
-    IChunkingService chunker,
+    FileSopDocumentReader reader,
+    MarkdownChunkingService chunker,
     IEmbeddingService embedder,
     IVectorStoreService store,
     SopSectionsGenerator sectionsGenerator,
     IConfiguration configuration,
-    IWebHostEnvironment environment) : IIngestService
+    IWebHostEnvironment environment)
 {
     private static readonly JsonSerializerOptions MetaJsonOptions = new(JsonSerializerDefaults.Web)
     {
@@ -303,3 +303,12 @@ public sealed class SopIngestService(
 
     private sealed record SectionsPayload(IReadOnlyList<SopGroup> Groups);
 }
+
+public sealed record IngestResult(
+    bool Reingested,
+    int ChunksCreated,
+    int RecordsPersisted,
+    string SourcePath,
+    string VectorStorePath,
+    string Message,
+    string SectionsPath = "");

@@ -8,7 +8,7 @@ public sealed partial class OpenAIRetrievalChatService(
     IChatCompleter completer,
     IRetrievalService retrieval,
     IToolRegistryService tools,
-    ILogger<OpenAIRetrievalChatService> logger) : IRetrievalChatService
+    ILogger<OpenAIRetrievalChatService> logger)
 {
     private const int TopK = 5;
     private const int MaxToolIterations = 2;

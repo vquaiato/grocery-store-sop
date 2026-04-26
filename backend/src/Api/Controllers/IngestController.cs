@@ -6,7 +6,7 @@ namespace Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public sealed class IngestController(IIngestService ingestService) : ControllerBase
+public sealed class IngestController(SopIngestService ingestService) : ControllerBase
 {
     [HttpPost]
     public async Task<ActionResult<IngestResponse>> Post(

@@ -61,18 +61,18 @@ builder.Services.AddSingleton(sp =>
 	return client.GetEmbeddingClient(options.EmbeddingModel);
 });
 
-builder.Services.AddSingleton<ISopDocumentReader, FileSopDocumentReader>();
+builder.Services.AddSingleton<FileSopDocumentReader>();
 
-builder.Services.AddSingleton<IChunkingService, MarkdownChunkingService>();
+builder.Services.AddSingleton<MarkdownChunkingService>();
 builder.Services.AddSingleton<IEmbeddingService, OpenAIEmbeddingService>();
 builder.Services.AddSingleton<IVectorStoreService, FileVectorStoreService>();
-builder.Services.AddSingleton<IIngestService, SopIngestService>();
+builder.Services.AddSingleton<SopIngestService>();
 builder.Services.AddSingleton<IRetrievalService, RetrievalService>();
 builder.Services.AddSingleton<IChatCompleter, OpenAIChatCompleter>();
 builder.Services.AddSingleton<ISopSectionsCatalog, SopSectionsCatalog>();
 builder.Services.AddSingleton<SopSectionsGenerator>();
 builder.Services.AddSingleton<IToolRegistryService, SopToolRegistry>();
-builder.Services.AddSingleton<IRetrievalChatService, OpenAIRetrievalChatService>();
+builder.Services.AddSingleton<OpenAIRetrievalChatService>();
 
 var app = builder.Build();
 
