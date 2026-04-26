@@ -13,7 +13,8 @@ public sealed class OpenAIRetrievalChatServiceTests
     {
         var retrieval = new CapturingRetrievalService();
         var completer = new StubChatCompleter("ok");
-        var service = new OpenAIRetrievalChatService(completer, retrieval, NullLogger<OpenAIRetrievalChatService>.Instance);
+        var tools = new StubToolRegistryService();
+        var service = new OpenAIRetrievalChatService(completer, retrieval, tools, NullLogger<OpenAIRetrievalChatService>.Instance);
 
         var request = new ChatRequest
         {
@@ -49,7 +50,8 @@ public sealed class OpenAIRetrievalChatServiceTests
         };
 
         var completer = new StubChatCompleter("Answer uses [1] and [3].");
-        var service = new OpenAIRetrievalChatService(completer, retrieval, NullLogger<OpenAIRetrievalChatService>.Instance);
+        var tools = new StubToolRegistryService();
+        var service = new OpenAIRetrievalChatService(completer, retrieval, tools, NullLogger<OpenAIRetrievalChatService>.Instance);
 
         var request = new ChatRequest { Messages = [new ChatMessageDto { Role = "user", Content = "q" }] };
         var response = await service.GenerateResponseAsync(request);
@@ -75,7 +77,8 @@ public sealed class OpenAIRetrievalChatServiceTests
         };
 
         var completer = new StubChatCompleter("No markers here.");
-        var service = new OpenAIRetrievalChatService(completer, retrieval, NullLogger<OpenAIRetrievalChatService>.Instance);
+        var tools = new StubToolRegistryService();
+        var service = new OpenAIRetrievalChatService(completer, retrieval, tools, NullLogger<OpenAIRetrievalChatService>.Instance);
 
         var request = new ChatRequest { Messages = [new ChatMessageDto { Role = "user", Content = "q" }] };
         var response = await service.GenerateResponseAsync(request);
@@ -92,7 +95,8 @@ public sealed class OpenAIRetrievalChatServiceTests
         };
 
         var completer = new CapturingChatCompleter("I don't have that in the SOP.");
-        var service = new OpenAIRetrievalChatService(completer, retrieval, NullLogger<OpenAIRetrievalChatService>.Instance);
+        var tools = new StubToolRegistryService();
+        var service = new OpenAIRetrievalChatService(completer, retrieval, tools, NullLogger<OpenAIRetrievalChatService>.Instance);
 
         var request = new ChatRequest { Messages = [new ChatMessageDto { Role = "user", Content = "q" }] };
         var response = await service.GenerateResponseAsync(request);
@@ -114,7 +118,8 @@ public sealed class OpenAIRetrievalChatServiceTests
         };
 
         var completer = new StubChatCompleter("Ref [1] and again [1].");
-        var service = new OpenAIRetrievalChatService(completer, retrieval, NullLogger<OpenAIRetrievalChatService>.Instance);
+        var tools = new StubToolRegistryService();
+        var service = new OpenAIRetrievalChatService(completer, retrieval, tools, NullLogger<OpenAIRetrievalChatService>.Instance);
 
         var request = new ChatRequest { Messages = [new ChatMessageDto { Role = "user", Content = "q" }] };
         var response = await service.GenerateResponseAsync(request);
@@ -135,12 +140,90 @@ public sealed class OpenAIRetrievalChatServiceTests
         };
 
         var completer = new StubChatCompleter("Ref [99] only.");
-        var service = new OpenAIRetrievalChatService(completer, retrieval, NullLogger<OpenAIRetrievalChatService>.Instance);
+        var tools = new StubToolRegistryService();
+        var service = new OpenAIRetrievalChatService(completer, retrieval, tools, NullLogger<OpenAIRetrievalChatService>.Instance);
 
         var request = new ChatRequest { Messages = [new ChatMessageDto { Role = "user", Content = "q" }] };
         var response = await service.GenerateResponseAsync(request);
 
         Assert.Empty(response.Citations);
+    }
+
+    [Fact]
+    public async Task GenerateResponseAsync_executes_tool_call_and_runs_second_completion()
+    {
+        var retrieval = new CapturingRetrievalService
+        {
+            Next = new RetrievalResult(Query: "q", Citations: [], ContextBlock: string.Empty)
+        };
+
+        var tools = new CapturingToolRegistryService();
+        var completer = new ToolCallingCompleter();
+        var service = new OpenAIRetrievalChatService(completer, retrieval, tools, NullLogger<OpenAIRetrievalChatService>.Instance);
+
+        var request = new ChatRequest
+        {
+            ConversationId = "c-tools",
+            Messages = [new ChatMessageDto { Role = "user", Content = "what can you help me with?" }],
+            UseTools = true
+        };
+
+        var response = await service.GenerateResponseAsync(request);
+
+        Assert.Equal("Here are some procedures you can ask about.", response.AssistantMessage);
+        Assert.Single(response.ToolCalls);
+        Assert.Equal("list_sop_sections", response.ToolCalls[0]);
+        Assert.Equal(1, tools.ExecuteCount);
+    }
+
+    [Fact]
+    public async Task GenerateResponseAsync_does_not_attach_tools_when_useTools_is_false()
+    {
+        var retrieval = new CapturingRetrievalService
+        {
+            Next = new RetrievalResult(Query: "q", Citations: [], ContextBlock: string.Empty)
+        };
+
+        var tools = new CapturingToolRegistryService();
+        var completer = new CapturingOptionsCompleter();
+        var service = new OpenAIRetrievalChatService(completer, retrieval, tools, NullLogger<OpenAIRetrievalChatService>.Instance);
+
+        var request = new ChatRequest
+        {
+            ConversationId = "c-no-tools",
+            Messages = [new ChatMessageDto { Role = "user", Content = "q" }],
+            UseTools = false
+        };
+
+        _ = await service.GenerateResponseAsync(request);
+
+        Assert.NotNull(completer.LastOptions);
+        Assert.Empty(completer.LastOptions!.Tools);
+    }
+
+    [Fact]
+    public async Task GenerateResponseAsync_stops_after_tool_iteration_cap()
+    {
+        var retrieval = new CapturingRetrievalService
+        {
+            Next = new RetrievalResult(Query: "q", Citations: [], ContextBlock: string.Empty)
+        };
+
+        var tools = new CapturingToolRegistryService();
+        var completer = new AlwaysToolCallingCompleter();
+        var service = new OpenAIRetrievalChatService(completer, retrieval, tools, NullLogger<OpenAIRetrievalChatService>.Instance);
+
+        var request = new ChatRequest
+        {
+            ConversationId = "c-cap",
+            Messages = [new ChatMessageDto { Role = "user", Content = "q" }],
+            UseTools = true
+        };
+
+        var response = await service.GenerateResponseAsync(request);
+
+        Assert.NotNull(response.AssistantMessage);
+        Assert.True(completer.CallCount <= 3); // initial + up to 2 tool iterations
     }
 
     private sealed class CapturingRetrievalService : IRetrievalService
@@ -159,12 +242,12 @@ public sealed class OpenAIRetrievalChatServiceTests
 
     private sealed class StubChatCompleter(string text) : IChatCompleter
     {
-        public Task<string> CompleteAsync(
+        public Task<ChatCompletionOutcome> CompleteAsync(
             IReadOnlyList<ChatMessage> messages,
             ChatCompletionOptions options,
             CancellationToken cancellationToken = default)
         {
-            return Task.FromResult(text);
+            return Task.FromResult(new ChatCompletionOutcome(text, []));
         }
     }
 
@@ -172,13 +255,92 @@ public sealed class OpenAIRetrievalChatServiceTests
     {
         public IReadOnlyList<ChatMessage>? LastMessages { get; private set; }
 
-        public Task<string> CompleteAsync(
+        public Task<ChatCompletionOutcome> CompleteAsync(
             IReadOnlyList<ChatMessage> messages,
             ChatCompletionOptions options,
             CancellationToken cancellationToken = default)
         {
             LastMessages = messages;
-            return Task.FromResult(assistantText);
+            return Task.FromResult(new ChatCompletionOutcome(assistantText, []));
+        }
+    }
+
+    private sealed class StubToolRegistryService : IToolRegistryService
+    {
+        public IReadOnlyList<ChatTool> GetToolDefinitions() => [];
+
+        public Task<string> ExecuteAsync(string toolName, string argumentsJson, CancellationToken cancellationToken = default) =>
+            Task.FromResult("{}");
+    }
+
+    private sealed class CapturingToolRegistryService : IToolRegistryService
+    {
+        public int ExecuteCount { get; private set; }
+
+        public IReadOnlyList<ChatTool> GetToolDefinitions() =>
+        [
+            ChatTool.CreateFunctionTool(
+                "list_sop_sections",
+                "List grouped SOP sections",
+                BinaryData.FromString("{\"type\":\"object\",\"properties\":{\"groupId\":{\"type\":\"string\"}}}"),
+                functionSchemaIsStrict: false)
+        ];
+
+        public Task<string> ExecuteAsync(string toolName, string argumentsJson, CancellationToken cancellationToken = default)
+        {
+            ExecuteCount++;
+            return Task.FromResult("{\"resolved\":false,\"groups\":[{\"id\":\"inventory_receiving\",\"label\":\"Inventory\",\"description\":\"...\"}]}");
+        }
+    }
+
+    private sealed class ToolCallingCompleter : IChatCompleter
+    {
+        private int _calls;
+
+        public Task<ChatCompletionOutcome> CompleteAsync(
+            IReadOnlyList<ChatMessage> messages,
+            ChatCompletionOptions options,
+            CancellationToken cancellationToken = default)
+        {
+            _calls++;
+            if (_calls == 1)
+            {
+                return Task.FromResult(new ChatCompletionOutcome(
+                    Text: string.Empty,
+                    ToolCalls: [new ChatToolInvocation("call_1", "list_sop_sections", "{\"groupId\":null}")]));
+            }
+
+            return Task.FromResult(new ChatCompletionOutcome("Here are some procedures you can ask about.", []));
+        }
+    }
+
+    private sealed class CapturingOptionsCompleter : IChatCompleter
+    {
+        public ChatCompletionOptions? LastOptions { get; private set; }
+
+        public Task<ChatCompletionOutcome> CompleteAsync(
+            IReadOnlyList<ChatMessage> messages,
+            ChatCompletionOptions options,
+            CancellationToken cancellationToken = default)
+        {
+            LastOptions = options;
+            return Task.FromResult(new ChatCompletionOutcome("ok", []));
+        }
+    }
+
+    private sealed class AlwaysToolCallingCompleter : IChatCompleter
+    {
+        public int CallCount { get; private set; }
+
+        public Task<ChatCompletionOutcome> CompleteAsync(
+            IReadOnlyList<ChatMessage> messages,
+            ChatCompletionOptions options,
+            CancellationToken cancellationToken = default)
+        {
+            CallCount++;
+            return Task.FromResult(new ChatCompletionOutcome(
+                Text: string.Empty,
+                ToolCalls: [new ChatToolInvocation($"call_{CallCount}", "list_sop_sections", "{}")]));
         }
     }
 }

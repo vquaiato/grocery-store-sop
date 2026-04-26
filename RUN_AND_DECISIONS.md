@@ -135,3 +135,13 @@ Future evolution: improve retrieval for multi-turn conversations by (a) bufferin
 ### Tool-calling scope (planned)
 
 Tool definitions and function-calling are required by the challenge rubric, but the **concrete tool** is intentionally **deferred** until after ingest and RAG chat work, so we do not implement an example tool only because it appeared in the challenge README. The fallback if nothing better emerges is a retrieval-shaped tool (for example `search_sop_chunks`) so the model’s tool use is observable and useful.
+
+### Tool-calling (implemented)
+
+This submission implements **one** tool: `list_sop_sections`.
+
+- **Why this tool**: it handles discovery-style prompts like “what can you help me with?” by presenting a grouped menu of SOP procedures, instead of forcing retrieval over chunk text for a non-specific question.
+- **Why grouping**: a 6–8 item menu is easier to browse than the raw 17 top-level headings (or ~70 subsections) and helps the model guide the user to the right procedure area.
+- **Why generated at ingest**: the groupings are created **once per ingest** (and persisted next to the vector store) so they automatically update if the SOP changes, without hard-coding a taxonomy into the codebase.
+- **Free-text drill-in**: the tool accepts an optional `groupId` string. This can be a group id, a section number (like `\"7\"`), or free text like `\"stock\"`; resolution uses a deterministic matching order: id → section number → label/description substring → keyword match.
+- **Chat round-trip**: when `UseTools=true`, chat allows the model to choose tool calls. If the model calls a tool, the API executes it, appends tool results as `ToolChatMessage` entries, and performs a second model call to produce the final answer. A small **iteration cap** prevents unbounded loops.

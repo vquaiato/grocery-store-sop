@@ -70,3 +70,4 @@ Thumbs.db
 # Local RAG artifacts
 vector-store*.json
 vector-store*.meta.json
+vector-store*.sections.json

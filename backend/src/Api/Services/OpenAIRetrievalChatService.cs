@@ -7,9 +7,11 @@ namespace Api.Services;
 public sealed partial class OpenAIRetrievalChatService(
     IChatCompleter completer,
     IRetrievalService retrieval,
+    IToolRegistryService tools,
     ILogger<OpenAIRetrievalChatService> logger) : IRetrievalChatService
 {
     private const int TopK = 5;
+    private const int MaxToolIterations = 2;
 
     public async Task<ChatResponse> GenerateResponseAsync(
         ChatRequest request,
@@ -29,11 +31,23 @@ public sealed partial class OpenAIRetrievalChatService(
         var retrievalResult = await retrieval.RetrieveAsync(query, TopK, cancellationToken);
 
         var messages = BuildChatMessages(request.Messages, retrievalResult.ContextBlock);
+        var executedToolNames = new List<string>();
 
-        var options = new ChatCompletionOptions
+        var options = new ChatCompletionOptions { Temperature = 0.2f };
+
+        if (request.UseTools)
         {
-            Temperature = 0.2f
-        };
+            var defs = tools.GetToolDefinitions();
+            if (defs.Count > 0)
+            {
+                for (var i = 0; i < defs.Count; i++)
+                {
+                    options.Tools.Add(defs[i]);
+                }
+
+                options.ToolChoice = ChatToolChoice.CreateAutoChoice();
+            }
+        }
 
         if (string.IsNullOrWhiteSpace(retrievalResult.ContextBlock))
         {
@@ -41,7 +55,45 @@ public sealed partial class OpenAIRetrievalChatService(
                 "No SOP context is available. Respond with: \"I don't have that in the SOP.\" Do not add citations."));
         }
 
-        var assistantText = await completer.CompleteAsync(messages, options, cancellationToken);
+        ChatCompletionOutcome outcome = new(string.Empty, []);
+
+        for (var iter = 0; iter <= MaxToolIterations; iter++)
+        {
+            outcome = await completer.CompleteAsync(messages, options, cancellationToken);
+
+            if (outcome.ToolCalls.Count == 0)
+            {
+                break;
+            }
+
+            if (iter == MaxToolIterations)
+            {
+                logger.LogWarning(
+                    "Tool-calling iteration cap reached. conversationId={ConversationId} toolCalls={ToolCalls}",
+                    request.ConversationId,
+                    string.Join(",", outcome.ToolCalls.Select(static c => c.Name)));
+                break;
+            }
+
+            var toolCalls = new List<ChatToolCall>(outcome.ToolCalls.Count);
+            for (var i = 0; i < outcome.ToolCalls.Count; i++)
+            {
+                var tc = outcome.ToolCalls[i];
+                toolCalls.Add(ChatToolCall.CreateFunctionToolCall(tc.CallId, tc.Name, BinaryData.FromString(tc.ArgumentsJson)));
+            }
+
+            messages.Add(new AssistantChatMessage(toolCalls));
+
+            for (var i = 0; i < outcome.ToolCalls.Count; i++)
+            {
+                var tc = outcome.ToolCalls[i];
+                var toolResultJson = await tools.ExecuteAsync(tc.Name, tc.ArgumentsJson, cancellationToken);
+                messages.Add(new ToolChatMessage(tc.CallId, toolResultJson));
+                executedToolNames.Add(tc.Name);
+            }
+        }
+
+        var assistantText = outcome.Text;
 
         var cited = ExtractCitedNumbers(assistantText);
         var citations = BuildCitationDtos(cited, retrievalResult.Citations);
@@ -58,7 +110,7 @@ public sealed partial class OpenAIRetrievalChatService(
             Status = "ok",
             IsPlaceholder = false,
             AssistantMessage = assistantText,
-            ToolCalls = [],
+            ToolCalls = executedToolNames,
             Citations = citations
         };
     }

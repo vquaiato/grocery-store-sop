@@ -69,7 +69,9 @@ builder.Services.AddSingleton<IVectorStoreService, FileVectorStoreService>();
 builder.Services.AddSingleton<IIngestService, SopIngestService>();
 builder.Services.AddSingleton<IRetrievalService, RetrievalService>();
 builder.Services.AddSingleton<IChatCompleter, OpenAIChatCompleter>();
-builder.Services.AddSingleton<IToolRegistryService, PlaceholderToolRegistryService>();
+builder.Services.AddSingleton<ISopSectionsCatalog, SopSectionsCatalog>();
+builder.Services.AddSingleton<SopSectionsGenerator>();
+builder.Services.AddSingleton<IToolRegistryService, SopToolRegistry>();
 builder.Services.AddSingleton<IRetrievalChatService, OpenAIRetrievalChatService>();
 
 var app = builder.Build();

@@ -11,4 +11,5 @@ public sealed record IngestResult(
     int RecordsPersisted,
     string SourcePath,
     string VectorStorePath,
-    string Message);
+    string Message,
+    string SectionsPath = "");

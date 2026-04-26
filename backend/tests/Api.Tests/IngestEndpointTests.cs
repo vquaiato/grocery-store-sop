@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
 namespace Api.Tests;
@@ -123,6 +124,9 @@ public sealed class IngestEndpointTests
                 {
                     services.RemoveAll<IEmbeddingService>();
                     services.AddSingleton(embedder);
+
+                    services.AddSingleton<SopSectionsGenerator>(_ =>
+                        new SopSectionsGenerator(new StubChatCompleter(), NullLogger<SopSectionsGenerator>.Instance));
                 });
             });
     }
@@ -146,6 +150,17 @@ public sealed class IngestEndpointTests
                 vectors[i] = [1f, 0f, 0f, 0f];
 
             return Task.FromResult<IReadOnlyList<float[]>>(vectors);
+        }
+    }
+
+    private sealed class StubChatCompleter : IChatCompleter
+    {
+        public Task<ChatCompletionOutcome> CompleteAsync(
+            IReadOnlyList<OpenAI.Chat.ChatMessage> messages,
+            OpenAI.Chat.ChatCompletionOptions options,
+            CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(new ChatCompletionOutcome("{\"groups\":[]}", []));
         }
     }
 }

@@ -1,8 +1,17 @@
 namespace Api.Services;
 
+public sealed record ChatToolInvocation(
+    string CallId,
+    string Name,
+    string ArgumentsJson);
+
+public sealed record ChatCompletionOutcome(
+    string Text,
+    IReadOnlyList<ChatToolInvocation> ToolCalls);
+
 public interface IChatCompleter
 {
-    Task<string> CompleteAsync(
+    Task<ChatCompletionOutcome> CompleteAsync(
         IReadOnlyList<OpenAI.Chat.ChatMessage> messages,
         OpenAI.Chat.ChatCompletionOptions options,
         CancellationToken cancellationToken = default);

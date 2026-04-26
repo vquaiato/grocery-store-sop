@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
 namespace Api.Tests;
@@ -31,6 +32,7 @@ public sealed class SopIngestServiceTests
         Assert.Equal(result.ChunksCreated, result.RecordsPersisted);
         Assert.True(File.Exists(ctx.VectorStorePath));
         Assert.True(File.Exists(ctx.MetaPath));
+        Assert.True(File.Exists(ctx.SectionsPath));
 
         var loaded = await ctx.Store.LoadAsync();
         Assert.Equal(result.RecordsPersisted, loaded.Count);
@@ -50,6 +52,7 @@ public sealed class SopIngestServiceTests
 
         var first = await ctx.Service.IngestAsync(forceReingest: false);
         var batchCallsAfterFirst = ctx.Embedder.BatchCallCount;
+        var sectionsLastWrite = File.GetLastWriteTimeUtc(ctx.SectionsPath);
 
         var second = await ctx.Service.IngestAsync(forceReingest: false);
 
@@ -57,6 +60,7 @@ public sealed class SopIngestServiceTests
         Assert.False(second.Reingested);
         Assert.Equal(first.RecordsPersisted, second.RecordsPersisted);
         Assert.Equal(batchCallsAfterFirst, ctx.Embedder.BatchCallCount);
+        Assert.Equal(sectionsLastWrite, File.GetLastWriteTimeUtc(ctx.SectionsPath));
     }
 
     [Fact]
@@ -84,11 +88,13 @@ public sealed class SopIngestServiceTests
         Assert.True(first.Reingested);
 
         var batchCallsAfterFirst = ctx.Embedder.BatchCallCount;
+        var sectionsLastWrite = File.GetLastWriteTimeUtc(ctx.SectionsPath);
 
         var second = await ctx.Service.IngestAsync(forceReingest: true);
 
         Assert.True(second.Reingested);
         Assert.True(ctx.Embedder.BatchCallCount > batchCallsAfterFirst);
+        Assert.True(File.GetLastWriteTimeUtc(ctx.SectionsPath) >= sectionsLastWrite);
     }
 
     [Fact]
@@ -113,6 +119,7 @@ public sealed class SopIngestServiceTests
         public required CountingStubEmbedder Embedder { get; init; }
         public required string VectorStorePath { get; init; }
         public required string MetaPath { get; init; }
+        public required string SectionsPath { get; init; }
         public required string SourcePath { get; init; }
         public required DirectoryInfo TempDir { get; init; }
 
@@ -146,8 +153,9 @@ public sealed class SopIngestServiceTests
             var chunker = new MarkdownChunkingService();
             var embedder = new CountingStubEmbedder();
             var store = new FileVectorStoreService(config, webEnv);
+            var generator = new SopSectionsGenerator(new StubChatCompleter(), NullLogger<SopSectionsGenerator>.Instance);
 
-            var service = new SopIngestService(reader, chunker, embedder, store, config, webEnv);
+            var service = new SopIngestService(reader, chunker, embedder, store, generator, config, webEnv);
 
             return new IngestTestContext
             {
@@ -156,6 +164,7 @@ public sealed class SopIngestServiceTests
                 Embedder = embedder,
                 VectorStorePath = storeAbsolute,
                 MetaPath = storeAbsolute + ".meta.json",
+                SectionsPath = storeAbsolute + ".sections.json",
                 SourcePath = sourceAbsolute,
                 TempDir = tempDir
             };
@@ -172,6 +181,18 @@ public sealed class SopIngestServiceTests
                 // best-effort cleanup on Windows file locks etc.
             }
             return ValueTask.CompletedTask;
+        }
+    }
+
+    private sealed class StubChatCompleter : IChatCompleter
+    {
+        public Task<ChatCompletionOutcome> CompleteAsync(
+            IReadOnlyList<OpenAI.Chat.ChatMessage> messages,
+            OpenAI.Chat.ChatCompletionOptions options,
+            CancellationToken cancellationToken = default)
+        {
+            // Minimal valid payload with no groups; tests only assert file existence/mtime.
+            return Task.FromResult(new ChatCompletionOutcome("{\"groups\":[]}", []));
         }
     }
 

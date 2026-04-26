@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Api.Models;
 
 namespace Api.Services;
@@ -10,6 +11,7 @@ public sealed class SopIngestService(
     IChunkingService chunker,
     IEmbeddingService embedder,
     IVectorStoreService store,
+    SopSectionsGenerator sectionsGenerator,
     IConfiguration configuration,
     IWebHostEnvironment environment) : IIngestService
 {
@@ -19,6 +21,7 @@ public sealed class SopIngestService(
     };
 
     private readonly string _vectorStorePath = ResolveArtifactPath(configuration, environment);
+    private readonly string _sectionsPath = ResolveArtifactPath(configuration, environment) + ".sections.json";
     private readonly SemaphoreSlim _gate = new(1, 1);
 
     public async Task<IngestResult> IngestAsync(bool forceReingest, CancellationToken cancellationToken = default)
@@ -44,7 +47,8 @@ public sealed class SopIngestService(
                     RecordsPersisted: existingRecords.Count,
                     SourcePath: sourceName,
                     VectorStorePath: _vectorStorePath,
-                    Message: "Source unchanged; reused existing vector store.");
+                    Message: "Source unchanged; reused existing vector store.",
+                    SectionsPath: _sectionsPath);
             }
 
             var chunks = await chunker.ChunkAsync(content, sourceName, cancellationToken);
@@ -53,13 +57,15 @@ public sealed class SopIngestService(
             {
                 await store.SaveAsync([], cancellationToken);
                 await WriteMetaAsync(metaPath, new IngestMeta(sourceHash, sourceName, 0, DateTimeOffset.UtcNow), cancellationToken);
+                await WriteSectionsAsync(_sectionsPath, new SectionsPayload([]), cancellationToken);
                 return new IngestResult(
                     Reingested: true,
                     ChunksCreated: 0,
                     RecordsPersisted: 0,
                     SourcePath: sourceName,
                     VectorStorePath: _vectorStorePath,
-                    Message: "Source produced no chunks; vector store cleared.");
+                    Message: "Source produced no chunks; vector store cleared.",
+                    SectionsPath: _sectionsPath);
             }
 
             var texts = new string[chunks.Count];
@@ -99,6 +105,10 @@ public sealed class SopIngestService(
                 new IngestMeta(sourceHash, sourceName, records.Count, DateTimeOffset.UtcNow),
                 cancellationToken);
 
+            var groups = await sectionsGenerator.GenerateAsync(chunks, cancellationToken);
+            var sectionsPayload = BuildSectionsPayload(groups, chunks);
+            await WriteSectionsAsync(_sectionsPath, sectionsPayload, cancellationToken);
+
             return new IngestResult(
                 Reingested: true,
                 ChunksCreated: chunks.Count,
@@ -109,7 +119,8 @@ public sealed class SopIngestService(
                     ? "Force re-ingest complete."
                     : hashMatches
                         ? "Vector store was empty; re-ingested from source."
-                        : "Source changed; re-ingested.");
+                        : "Source changed; re-ingested.",
+                SectionsPath: _sectionsPath);
         }
         finally
         {
@@ -192,4 +203,99 @@ public sealed class SopIngestService(
         string Source,
         int ChunkCount,
         DateTimeOffset IngestedAt);
+
+    private static async Task WriteSectionsAsync(string sectionsPath, SectionsPayload payload, CancellationToken cancellationToken)
+    {
+        var directory = Path.GetDirectoryName(sectionsPath);
+        if (!string.IsNullOrWhiteSpace(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        var tempPath = $"{sectionsPath}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            await using (var stream = File.Create(tempPath))
+            {
+                await JsonSerializer.SerializeAsync(stream, payload, MetaJsonOptions, cancellationToken);
+            }
+
+            File.Move(tempPath, sectionsPath, overwrite: true);
+        }
+        finally
+        {
+            try
+            {
+                if (File.Exists(tempPath))
+                {
+                    File.Delete(tempPath);
+                }
+            }
+            catch
+            {
+                // best-effort cleanup
+            }
+        }
+    }
+
+    private static SectionsPayload BuildSectionsPayload(
+        IReadOnlyList<SopGroup> groups,
+        IReadOnlyList<Api.Models.TextChunk> chunks)
+    {
+        if (groups.Count == 0)
+        {
+            return new SectionsPayload([]);
+        }
+
+        var headingByNumber = ExtractH2NumberToHeading(chunks);
+        var hydrated = new List<SopGroup>(groups.Count);
+
+        for (var i = 0; i < groups.Count; i++)
+        {
+            var g = groups[i];
+            var headings = new List<string>(g.SectionNumbers.Count);
+            for (var j = 0; j < g.SectionNumbers.Count; j++)
+            {
+                if (headingByNumber.TryGetValue(g.SectionNumbers[j], out var h))
+                {
+                    headings.Add(h);
+                }
+            }
+
+            hydrated.Add(g with { SectionHeadings = headings });
+        }
+
+        return new SectionsPayload(hydrated);
+    }
+
+    private static Dictionary<string, string> ExtractH2NumberToHeading(IReadOnlyList<Api.Models.TextChunk> chunks)
+    {
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var h2 = new Regex(@"^##\s+(?<heading>(?<num>\\d+)\\.\\s+.+?)\\s*$", RegexOptions.Multiline);
+
+        for (var i = 0; i < chunks.Count; i++)
+        {
+            var content = chunks[i].Content;
+            if (string.IsNullOrWhiteSpace(content))
+            {
+                continue;
+            }
+
+            foreach (Match m in h2.Matches(content))
+            {
+                var num = m.Groups["num"].Value;
+                var heading = m.Groups["heading"].Value.Trim();
+                if (num.Length == 0 || heading.Length == 0)
+                {
+                    continue;
+                }
+
+                map.TryAdd(num, heading);
+            }
+        }
+
+        return map;
+    }
+
+    private sealed record SectionsPayload(IReadOnlyList<SopGroup> Groups);
 }
