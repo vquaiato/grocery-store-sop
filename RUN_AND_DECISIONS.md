@@ -1,5 +1,7 @@
 # Run instructions and decisions
 
+**Video** 🎥: [Vinicius Quaiato - Video](https://drive.google.com/file/d/1Lwf4o_5GHv80JwhKXgrX5Z_JYEdthC7U/view?usp=sharing)
+
 This file holds **how to run the app locally** and **engineering decisions** for this submission. The top-level [`README.md`](README.md) is intentionally left as the original challenge brief; submission docs live here. The `README.md` files under [`backend/`](backend/README.md), [`frontend/`](frontend/README.md), and [`backend/src/Api/Data/`](backend/src/Api/Data/README.md) are kept up to date with what's actually implemented.
 
 ## Prerequisites
@@ -71,10 +73,6 @@ The chat UI is fully wired: the ingest panel triggers the real `/api/ingest` end
 
 ## Decisions
 
-### Where documentation lives
-
-The top-level [`README.md`](README.md) is the original challenge brief and is intentionally left untouched. Submission-level run steps and design rationale live in this file. The `README.md` files inside [`backend/`](backend/README.md), [`frontend/`](frontend/README.md), and [`backend/src/Api/Data/`](backend/src/Api/Data/README.md) describe what's actually implemented in their respective folders.
-
 ### Services folder layout
 
 Service classes under [`backend/src/Api/Services/`](backend/src/Api/Services/) are split into four role-based sub-folders, each mirrored as a sub-namespace (`Api.Services.<Folder>`):
@@ -88,7 +86,7 @@ Cross-folder dependencies flow Ingestion/Retrieval/Tools → Infrastructure (and
 
 ### Interfaces only when they earn their keep
 
-The backend started with one interface per service (boilerplate-style). After the pipeline stabilized we did one cleanup pass with the rule:
+The backend started with one interface per service (boilerplate-style). 
 
 > Add an interface only when at least one of these is true: there is a real second implementation, the interface isolates a `sealed`/hard-to-mock SDK type, or at least one test stubs it.
 
@@ -100,15 +98,6 @@ The backend started with one interface per service (boilerplate-style). After th
 - [`IRetrievalService`](backend/src/Api/Services/Retrieval/IRetrievalService.cs) — composition seam used to test the chat round-trip without real embeddings; stubbed by `OpenAIRetrievalChatServiceTests`.
 - [`IToolRegistryService`](backend/src/Api/Services/Tools/IToolRegistryService.cs) — stubbed by `OpenAIRetrievalChatServiceTests`.
 - [`ISopSectionsCatalog`](backend/src/Api/Services/Tools/ISopSectionsCatalog.cs) — stubbed by `SopSectionsCatalogTests` and `SopToolRegistryTests`.
-
-**Removed** (one impl, one consumer, no test stubs):
-
-- `IIngestService` → `IngestController` depends on `SopIngestService` directly. `IngestResult` moved to [`SopIngestService.cs`](backend/src/Api/Services/Ingestion/SopIngestService.cs) at namespace level.
-- `IRetrievalChatService` → `ChatController` depends on `OpenAIRetrievalChatService` directly.
-- `IChunkingService` → `SopIngestService` depends on `MarkdownChunkingService` directly. `PlaceholderChunkingService` (a leftover scaffold class that just threw `NotImplementedException`) was deleted in the same pass.
-- `ISopDocumentReader` → `SopIngestService` depends on `FileSopDocumentReader` directly.
-
-The cleanup needed zero test-source edits — the existing tests already constructed these classes concretely.
 
 ### OpenAI configuration and startup behavior
 
@@ -170,7 +159,7 @@ If retrieval returns no context (e.g. ingest hasn’t been run yet), chat still 
 
 Future evolution: improve retrieval for multi-turn conversations by (a) buffering quick successive messages in an X-second window and (b) using a cheap LLM call to rewrite the buffered history into a standalone retrieval query.
 
-### Tool-calling (implemented)
+### Tool-calling 
 
 This submission implements **two** tools, registered in [`backend/src/Api/Services/Tools/SopToolRegistry.cs`](backend/src/Api/Services/Tools/SopToolRegistry.cs) and exposed to the model via OpenAI function-calling.
 
@@ -219,11 +208,12 @@ We deliberately did **not** swap to `Path.DirectorySeparatorChar` here. That pro
 
 ### Next for production
 
-If this POC graduated to a real internal tool, the priorities would be:
+If this POC graduated to a real internal tool, some of the priorities would be:
 
 1. **Real vector store**: replace the local JSON store with pgvector / Qdrant / Azure AI Search, and add a hybrid (BM25 + vector) retriever. The current cosine-only search is good enough for ~70 chunks but degrades on broader corpora and short keyword queries.
 2. **Multi-turn retrieval rewrite**: buffer rapid successive user messages in a small time window, and use a cheap LLM call to rewrite the buffered turns into a standalone retrieval query. Today the retrieval query is the latest user message only, which can miss context like *"and what about closing?"* after a question about opening.
 3. **Eval harness**: a fixed set of SOP questions with expected sections / citations / tool calls, run on every PR. Without it, regressions in chunking, prompts, or tool descriptions are invisible until users notice.
-4. **Observability**: structured logs are already in place; add metrics (`retrieval_empty_total`, `tool_calls_total{name}`, `chat_latency_ms`, `embedding_tokens_total`) and OpenTelemetry traces around the chat round-trip so tool-calling loops and slow embeddings are debuggable.
+4. **Observability**: structured logs are already in place; add metrics (`retrieval_empty_total`, `tool_calls_total{name}`, `chat_latency_ms`, `embedding_tokens_total`) and OpenTelemetry traces around the chat round-trip so tool-calling loops and slow embeddings are debuggable. tolling like LangFuse might be of use.
 5. **Auth + rate limiting + per-tenant isolation**: the current API has no auth at all, which is fine for a POC but blocking for any deployment. A multi-store deployment would also need per-store vector partitions.
 6. **Document lifecycle**: support multiple SOP documents, scheduled re-ingest on source change (or a signed ingest webhook from a CMS), and a UI affordance to surface the last ingest timestamp + source hash.
+7. **Accuracy**: implement test sets and metric KPIs to measure accuracy. Collect user feedback would be a possibility as well (something like "did this answer solve question?"), etc.
